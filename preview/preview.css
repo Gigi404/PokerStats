@@ -1,0 +1,4 @@
+/* The app's own styles, plus src/ as a Tailwind source: the preview's root
+   is preview/, which Tailwind would otherwise scan alone. */
+@import '../src/index.css';
+@source '../src';

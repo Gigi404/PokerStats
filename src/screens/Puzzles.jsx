@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Cards from '../components/Cards.jsx'
 import PokerTable from '../components/PokerTable.jsx'
+import Showdown from '../components/Showdown.jsx'
 import Theory from '../components/Theory.jsx'
 import useOnline from '../hooks/useOnline.js'
 import * as repo from '../lib/repo.js'
@@ -459,8 +460,11 @@ function CardPuzzle({ p, t, picked, onAnswer, onNext }) {
   )
 }
 
-/** What was right and why, in the grade lists' own words. */
-function Answer({ p, e, onNext, timedOut = false }) {
+/**
+ * What was right and why, in the grade lists' own words. Exported for
+ * preview/showdown.html, which renders it from fixture puzzles.
+ */
+export function Answer({ p, e, onNext, timedOut = false }) {
   return (
     <div className="fade-up space-y-2.5">
       {timedOut && <p className="text-[13px] font-semibold text-loss">Time ran out, so the hand was folded.</p>}
@@ -474,6 +478,8 @@ function Answer({ p, e, onNext, timedOut = false }) {
         ))}
       </div>
       <p className="text-[13px] text-faint">{e.table}</p>
+      {/* Only when the bettor showed his cards (p.sd); without it the answer is as before. */}
+      {e.showdown && <Showdown s={e.showdown} />}
       <Theory key={p.id} lesson={p.lesson} decision={p.g} />
       <button type="button" onClick={onNext} className="min-h-12 w-full rounded-2xl border border-line font-semibold text-accent">
         Next puzzle ›

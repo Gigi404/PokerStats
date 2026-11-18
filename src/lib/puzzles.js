@@ -15,6 +15,7 @@
 import { bbVerdict, bbWhy } from './bbDefence.js'
 import { flopVerdict, flopWhy } from './flopGrades.js'
 import { verdictLine, whyLines } from './grades.js'
+import { showdown } from './showdown.js'
 
 const DAY = 24 * 60 * 60 * 1000
 export const REDO_MIN = 10
@@ -113,6 +114,8 @@ export function explain(p, picked) {
     why,
     table: `At the table you ${did}${g.verdict === 'mistake' ? ' — that was the mistake.' : ', and that was right.'}`,
     value: verdict.value,
+    // Only when the bettor's cards were shown (p.sd); null keeps the answer as before.
+    showdown: showdown(p),
   }
 }
 
