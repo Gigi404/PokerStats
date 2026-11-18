@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Cards from '../components/Cards.jsx'
 import PokerTable from '../components/PokerTable.jsx'
 import Showdown from '../components/Showdown.jsx'
@@ -126,37 +127,25 @@ export default function Puzzles({ focus = null, focusGame = 'all' }) {
 
   return (
     <div className="space-y-2.5">
-      <ScoreBar game={game} now={now} result={result} left={left} onToggle={(k) => changeGame({ ...game, [k]: !game[k] })} />
-
-      {hasCash && (
-        <Segmented
-          size="sm"
-          value={gameKey}
-          onChange={(k) => {
-            reset()
-            setGameKey(k)
-          }}
-          options={GAMES.map((g) => ({ value: g.key, label: g.label }))}
-        />
-      )}
-
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {spotChips.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={() => {
-              reset()
-              setFilter(f.key)
-            }}
-            className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${
-              spot.key === f.key ? 'btn-gold' : 'bg-surface-2 text-muted'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <PuzzlesHeader
+        game={game}
+        now={now}
+        result={result}
+        left={left}
+        hasCash={hasCash}
+        gameKey={gameKey}
+        spotChips={spotChips}
+        spot={spot}
+        onGame={(k) => {
+          reset()
+          setGameKey(k)
+        }}
+        onSpot={(k) => {
+          reset()
+          setFilter(k)
+        }}
+        onToggle={(k) => changeGame({ ...game, [k]: !game[k] })}
+      />
 
       {current ? (
         <Puzzle
@@ -180,58 +169,57 @@ export default function Puzzles({ focus = null, focusGame = 'all' }) {
 }
 
 /**
- * The game's head-up display: level and XP, the streak, today's points, and
- * the two switches (sound, time bank). After a level-up or a new best
- * streak it says so for that answer.
+ * Everything above the puzzle (rethought 2026-11-18, owner: "it doesn't fit
+ * properly and it's weird to navigate"). Before: a two-row score card with
+ * two switches, a three-way game switch, and a sideways-scrolling row of six
+ * spot chips, about 210px before the puzzle began. Now two rows:
+ *   1. the score: level, XP bar, streak, today's points, and one ⚙ that
+ *      holds sound and the time bank;
+ *   2. one "Drilling" button saying what you drill ("Tournaments · Your
+ *      leaks first") and how many are left; it opens a sheet with both
+ *      choices, game and spot, so there is one place to change it.
+ * Every filter, and a Practise link's focus, stays a choice in that sheet.
+ * Props only, so preview/index.html can draw it (?view=header).
  */
-function ScoreBar({ game, now, result, left, onToggle }) {
+export function PuzzlesHeader({ game, now, result, left, hasCash, gameKey, spotChips, spot, onGame, onSpot, onToggle, initialSheet = null }) {
+  // initialSheet: only the preview sets it, to photograph a sheet open.
+  const [sheet, setSheet] = useState(initialSheet) // null | 'drill' | 'settings'
   const lv = level(game.xp)
   const day = todayScore(game, now)
+  const gameLabel = GAMES.find((g) => g.key === gameKey)?.label
   return (
-    <div className="card-hero space-y-1.5 px-3 py-2.5">
-      <div className="flex items-center gap-3">
-        <div className="num flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-[#1a1405] text-lg font-extrabold text-accent">
+    <>
+      <div className="card-hero flex items-center gap-2.5 px-3 py-2">
+        <div className="num flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-[#1a1405] text-[15px] font-extrabold text-accent">
           {lv.level}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-[15px] font-bold">{levelName(lv.level)}</span>
-            <span className="num shrink-0 text-[11px] text-faint">
-              {lv.into.toLocaleString('en-CA')} / {lv.need.toLocaleString('en-CA')} XP
+            <span className="truncate text-[13px] font-bold">{levelName(lv.level)}</span>
+            <span className="num shrink-0 text-[10.5px] text-faint">
+              {lv.into.toLocaleString('en-CA')}/{lv.need.toLocaleString('en-CA')} XP
             </span>
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${lv.pct}%` }} />
           </div>
         </div>
-        <div className="flex shrink-0 gap-1">
-          <button
-            type="button"
-            onClick={() => onToggle('sound')}
-            aria-label={game.sound ? 'Sound off' : 'Sound on'}
-            className="h-9 w-9 rounded-full bg-surface-2 text-[15px]"
-          >
-            {game.sound ? '🔊' : '🔇'}
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggle('timeBank')}
-            aria-label={game.timeBank ? 'Time bank off' : 'Time bank on'}
-            className={`h-9 w-9 rounded-full text-[15px] ${game.timeBank ? 'btn-gold' : 'bg-surface-2 opacity-60'}`}
-          >
-            ⏱
-          </button>
+        <div className="num shrink-0 text-right text-[11.5px] leading-tight">
+          <div className={game.streak >= 3 ? 'font-semibold text-accent' : 'text-muted'}>🔥 {game.streak}</div>
+          <div className="text-muted">
+            {day.points.toLocaleString('en-CA')} pts{game.timeBank ? ' · ⏱' : ''}
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setSheet('settings')}
+          aria-label="Score and settings"
+          className="h-9 w-9 shrink-0 rounded-full bg-surface-2 text-[16px] text-muted"
+        >
+          ⚙
+        </button>
       </div>
-      <div className="num flex justify-between text-[12px] text-muted">
-        <span className={game.streak >= 3 ? 'font-semibold text-accent' : ''}>
-          🔥 {game.streak} in a row{game.best > 1 ? ` · best ${game.best}` : ''}
-        </span>
-        <span>
-          Today {day.points.toLocaleString('en-CA')} pts · {day.right}/{day.answered} · {left} left
-          {game.timeBank ? ` · ⏱ ${TIME_BANK_S}s` : ''}
-        </span>
-      </div>
+
       {result?.levelUp && (
         <div className="fade-up rounded-xl bg-accent/15 px-3 py-1.5 text-center text-[13px] font-bold text-accent">
           Level up! Level {lv.level} · {levelName(lv.level)}
@@ -242,7 +230,147 @@ function ScoreBar({ game, now, result, left, onToggle }) {
           New best streak: {game.streak} in a row
         </div>
       )}
+
+      <button
+        type="button"
+        onClick={() => setSheet('drill')}
+        aria-haspopup="dialog"
+        className="flex w-full items-center gap-2 rounded-2xl border border-line bg-surface px-3.5 py-1.5 text-left"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="num block text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">Drilling · {left} left</span>
+          <span className="block truncate text-[14px] font-semibold text-accent">
+            {hasCash ? `${gameLabel} · ` : ''}
+            {spot.label}
+          </span>
+        </span>
+        <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-muted">Change ▾</span>
+      </button>
+
+      {sheet === 'drill' &&
+        createPortal(
+          <DrillSheet
+            hasCash={hasCash}
+            gameKey={gameKey}
+            spotChips={spotChips}
+            spot={spot}
+            onGame={onGame}
+            onSpot={(k) => {
+              onSpot(k)
+              setSheet(null)
+            }}
+            onClose={() => setSheet(null)}
+          />,
+          document.body,
+        )}
+      {sheet === 'settings' &&
+        createPortal(<SettingsSheet game={game} day={day} left={left} onToggle={onToggle} onClose={() => setSheet(null)} />, document.body)}
+    </>
+  )
+}
+
+/** A bottom sheet, as the Online tab draws them: tap outside or Escape closes it. */
+function Sheet({ title, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-30 flex items-end bg-black/50" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label={title}
+        className="sheet-in pb-safe mx-auto w-full max-w-lg rounded-t-3xl border-t border-white/10 bg-surface p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="text-lg font-semibold">{title}</div>
+          <button type="button" onClick={onClose} className="rounded-full bg-surface-2 px-3 py-1 text-sm text-muted">
+            Done
+          </button>
+        </div>
+        {/* Room under the last row: pb-safe alone is 0 off the iPhone. */}
+        <div className="pb-3">{children}</div>
+      </div>
     </div>
+  )
+}
+
+/**
+ * What to drill: the game (when the file has cash puzzles) and the spot.
+ * Picking a spot closes the sheet; changing the game keeps it open, since
+ * the spots on offer follow the game.
+ */
+function DrillSheet({ hasCash, gameKey, spotChips, spot, onGame, onSpot, onClose }) {
+  return (
+    <Sheet title="What to drill" onClose={onClose}>
+      {hasCash && (
+        <div className="mb-4">
+          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Game</div>
+          <Segmented size="sm" value={gameKey} onChange={onGame} options={GAMES.map((g) => ({ value: g.key, label: g.label }))} />
+        </div>
+      )}
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Spot</div>
+      <div className="grid grid-cols-2 gap-2">
+        {spotChips.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => onSpot(f.key)}
+            aria-pressed={spot.key === f.key}
+            className={`min-h-11 rounded-2xl px-3 py-2 text-[13.5px] font-semibold leading-tight ${
+              spot.key === f.key ? 'btn-gold' : 'bg-surface-2 text-ink'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  )
+}
+
+/** The score in full and the two switches that used to sit in the header. */
+function SettingsSheet({ game, day, left, onToggle, onClose }) {
+  const row = (label, on, key, hint) => (
+    <button
+      type="button"
+      onClick={() => onToggle(key)}
+      aria-pressed={on}
+      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3.5 py-2 text-left"
+    >
+      <span>
+        <span className="block text-[14px] font-semibold">{label}</span>
+        <span className="block text-[12px] text-faint">{hint}</span>
+      </span>
+      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${on ? 'btn-gold' : 'bg-white/10 text-muted'}`}>{on ? 'On' : 'Off'}</span>
+    </button>
+  )
+  return (
+    <Sheet title="Score and settings" onClose={onClose}>
+      <div className="num mb-4 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-2xl bg-surface-2 p-2">
+          <div className="text-[18px] font-bold">{day.points.toLocaleString('en-CA')}</div>
+          <div className="text-[11px] text-faint">points today</div>
+        </div>
+        <div className="rounded-2xl bg-surface-2 p-2">
+          <div className="text-[18px] font-bold">
+            {day.right}/{day.answered}
+          </div>
+          <div className="text-[11px] text-faint">right today</div>
+        </div>
+        <div className="rounded-2xl bg-surface-2 p-2">
+          <div className="text-[18px] font-bold">{game.streak}</div>
+          <div className="text-[11px] text-faint">in a row{game.best > 1 ? ` · best ${game.best}` : ''}</div>
+        </div>
+      </div>
+      <div className="mb-3 text-[12px] text-muted">{left} puzzles left in what you are drilling.</div>
+      <div className="space-y-2">
+        {row('Sound', game.sound !== false, 'sound', 'Chips, the clock, right and wrong')}
+        {row('Time bank', !!game.timeBank, 'timeBank', `${TIME_BANK_S} seconds to act, like the client`)}
+      </div>
+    </Sheet>
   )
 }
 
