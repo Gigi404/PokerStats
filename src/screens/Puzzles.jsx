@@ -10,6 +10,7 @@ import { Fold, Segmented } from '../components/ui.jsx'
 import { both, emptyGame, GAME_KEY, GAMES, level, levelName, mastery, score, TIME_BANK_S, todayScore } from '../lib/game.js'
 import { explain, FILTERS, focusFilter, nextPuzzle, question, record, remaining } from '../lib/puzzles.js'
 import { sounds } from '../lib/sound.js'
+import { stageParts } from '../lib/stage.js'
 import { frames, toCall } from '../lib/table.js'
 import { formatDay } from '../lib/time.js'
 import { Unlock } from './Online.jsx'
@@ -270,8 +271,11 @@ function Mastery({ items, progress }) {
   )
 }
 
-/** One puzzle: dealt on its table when PokerEdge sent one (`p.t`), else the card it always was. */
-function Puzzle(props) {
+/**
+ * One puzzle: dealt on its table when PokerEdge sent one (`p.t`), else the card it always was.
+ * Exported for preview/index.html (?view=puzzle).
+ */
+export function Puzzle(props) {
   return props.p.t ? <TablePuzzle {...props} /> : <CardPuzzle {...props} />
 }
 
@@ -279,6 +283,37 @@ function Puzzle(props) {
 function source(p, t) {
   if (p.game === 'cash') return `Cash · ${formatDay(p.date)}`
   return `${t ? `${formatUSD(t.buy_in)} ${FORMAT_LABELS[t.format] || t.format} · ` : ''}${formatDay(p.date)}`
+}
+
+/**
+ * Where we were in the tournament (p.stg, lib/stage.js), one compact strip
+ * above the table: context for the decision, so it shows before answering.
+ * Nothing when the puzzle has no stage (cash, older files).
+ */
+function StageStrip({ stg }) {
+  const parts = stageParts(stg)
+  if (!parts.length) return null
+  const line = parts.filter((x) => !x.wide)
+  const wide = parts.filter((x) => x.wide)
+  const tone = { accent: 'font-semibold text-accent', gain: 'font-semibold text-gain' }
+  return (
+    <div className="num rounded-xl bg-surface-2/70 px-2.5 py-1.5 text-[12px] leading-snug text-muted">
+      {/* Each part stays whole; the line breaks only between parts. */}
+      <div className="flex flex-wrap gap-x-1.5">
+        {line.map((x, k) => (
+          <span key={x.key} className="whitespace-nowrap">
+            {k > 0 && <span className="mr-1.5 text-faint">·</span>}
+            <span className={tone[x.tone] || ''}>{x.text}</span>
+          </span>
+        ))}
+      </div>
+      {wide.map((x) => (
+        <div key={x.key} className="text-[11px] text-faint">
+          {x.text}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 // Each action is shown this long before the next; the blinds a little less.
@@ -358,6 +393,7 @@ function TablePuzzle({ p, t, picked, result, onAnswer, onNext, sfx, timeBank }) 
         <span className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{q.kind}</span>
         <span className="truncate text-xs text-faint">{source(p, t)}</span>
       </div>
+      <StageStrip stg={p.stg} />
 
       <div className={`relative rounded-3xl ${e ? (e.right ? 'glow-right' : 'shake') : ''}`}>
         <PokerTable t={p.t} frame={frame} heroCards={p.g.cards} reveal={!!e} />
@@ -428,6 +464,7 @@ function CardPuzzle({ p, t, picked, onAnswer, onNext }) {
         <span className="text-xs font-semibold uppercase tracking-[0.14em] text-faint">{q.kind}</span>
         <span className="truncate text-xs text-faint">{source(p, t)}</span>
       </div>
+      <StageStrip stg={p.stg} />
       <p className="text-[15px] leading-relaxed">{q.text}</p>
       {q.board && (
         <div className="flex items-center gap-2 text-xs text-muted">
@@ -462,7 +499,7 @@ function CardPuzzle({ p, t, picked, onAnswer, onNext }) {
 
 /**
  * What was right and why, in the grade lists' own words. Exported for
- * preview/showdown.html, which renders it from fixture puzzles.
+ * preview/index.html, which renders it from fixture puzzles.
  */
 export function Answer({ p, e, onNext, timedOut = false }) {
   return (

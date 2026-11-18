@@ -2,7 +2,7 @@
   Puzzles carrying `sd`, written by hand to the field contract in
   docs/night/2026-11-18-showdown-facts.md. PokerEdge may not send `sd` yet
   (night 2026-11-18), so the wording tests and the preview page
-  (preview/showdown.html) are built against these. The numbers are worked
+  (preview/index.html) are built against these. The numbers are worked
   out from each hand, not copied from a real summary.
 
   Every table is the same three-handed hand up to the river so the pot is
@@ -43,6 +43,27 @@ const river = (id, cards, board, g, sd) => ({
   g: { street: 'river', board, pot_bb: 9.1, bet_pct: 75, spr: 2.5, cards, equity: sd.eq_range, need: sd.need, priced: 'exact', ...g },
   sd: { line: 'r,b33,x,b75', draw: null, implied_bb: null, ...sd },
 })
+
+/**
+ * `stg` examples (step A of the same brief). finalTable has the shape
+ * PokerEdge's core/puzzle_stage.py writes today (rank as [rank, seats], the
+ * ICM note from analysis/icm_notes.py); bubble uses every key the contract
+ * allows, including the ones that builder does not set yet (paid, bubble).
+ */
+export const STAGES = {
+  bubble: { lvl: 14, min: 112, bb: 18, avg: 31, rank: [6, 8], field: 312, paid: 45, phase: 'bubble' },
+  finalTable: {
+    lvl: 9,
+    min: 48,
+    bb: 7.4,
+    avg: 12.2,
+    rank: [4, 5],
+    field: 9,
+    itm: true,
+    phase: 'final_table',
+    icm: { left: 5, paid: 5, factor: 1.62, ev_icm_bb: -0.4, flips: true, bounty: false },
+  },
+}
 
 export const FIXTURES = {
   // He had a set; the fold was graded a mistake against the range.
