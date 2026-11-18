@@ -86,6 +86,40 @@ describe('showdown block wording', () => {
     expect(explain(F.riverFoldBeaten, 'fold').showdown.result).toBe('lose')
   })
 
+  it('result null (the board never ran out): the numbers stay, no outcome and no disagreement', () => {
+    const p = { ...F.riverFoldBeaten, sd: { ...F.riverFoldBeaten.sd, result: null } }
+    const s = showdown(p)
+    expect(s.hand).toBe('He showed 9♠9♦.')
+    expect(s.chip).toBeNull()
+    expect(s.disagree).toBe(false)
+    expect(foldDelta(p)).toBeNull()
+  })
+
+  it('a preflop all-in call counts only the part of his shove hero could match', () => {
+    // Hero (BB, 10bb) faces a 30bb shove from the button: 9bb more to call,
+    // 1bb already in, the SB's 0.5 dead. Folding ends at −1; calling and
+    // winning at +10.5 (the SB's 0.5 and 10 of the shove; 20 go back).
+    const p = {
+      group: 'short_stack',
+      g: { spot: 'call', action: 'fold', verdict: 'mistake' },
+      t: { max: 3, seats: [['SB', 20], ['BB', 10], ['BTN', 30]], h: 1, b: 2, acts: [[0, 0, 's', 0.5], [1, 0, 'B', 1], [2, 0, 'A', 30], [0, 0, 'f', 0]], board: '', street: 0 },
+      sd: { his: 'Ah 2c', need: 43.6, eq_hand: 52.1, eq_range: 55, result: 'win', line: 'r' },
+    }
+    expect(foldDelta(p)).toBe(11.5)
+    expect(showdown(p).hand).toBe('He showed A♥2♣. Calling would have won here. Folding gave up 11.5 bb.')
+  })
+
+  it('no bb figure when someone else was still in the hand', () => {
+    // The SB calls preflop and checks the river behind the bet still to act on.
+    const acts = [
+      [0, 0, 's', 0.5], [1, 0, 'B', 1], [2, 0, 'r', 2.5], [0, 0, 'c', 2], [1, 0, 'c', 1.5],
+      [0, 3, 'x', 0], [1, 3, 'x', 0], [2, 3, 'b', 6.8], [0, 3, 'c', 6.8],
+    ]
+    const three = { ...F.riverFoldBeaten.t, acts }
+    expect(foldDelta({ ...F.riverFoldBeaten, t: three })).toBeNull()
+    expect(foldDelta(F.riverFoldBeaten)).toBe(-6.8) // the same spot heads-up
+  })
+
   it('never says "roughly"', () => {
     for (const p of Object.values(F)) expect(text(p).toLowerCase()).not.toContain('roughly')
   })

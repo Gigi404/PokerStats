@@ -22,7 +22,7 @@
   every figure here is one PokerEdge enumerated, the phone only words it.
 */
 
-import { frames, toCall, totalPot } from './table.js'
+import { frames, toCall } from './table.js'
 
 const RESULT = { win: 'won', lose: 'lost', split: 'split' }
 const STREETS = ['Pre', 'Flop', 'Turn', 'River']
@@ -108,14 +108,17 @@ function gradeSide(g) {
 /**
  * The exact bb a fold saved or gave up against this hand, when the puzzle
  * gives it: only when nothing is left to bet after the call (the river, or a
- * call that puts hero all-in), so the result alone settles it. Read off the
- * puzzle's table at the decision: C = the call, P = the pot with his bet in.
+ * call that puts hero all-in) and he was the only player left against hero,
+ * so the result alone settles it. Read off the puzzle's table at the
+ * decision: C = the call, P = the pot hero could win with that call (his bet
+ * counted only up to what hero can match; an uncalled part goes back).
  * Calling wins P, loses C, or on a split gets back half of P + C.
- * null when the puzzle has no table or more betting could follow.
+ * null when the puzzle has no table, more betting could follow, someone
+ * else was still in, or the board never ran out.
  */
 export function foldDelta(p) {
   const sd = p.sd
-  if (!p.t || acted(p.g)) return null
+  if (!p.t || acted(p.g) || !RESULT[sd?.result]) return null
   let all
   try {
     all = frames(p.t)
@@ -123,12 +126,16 @@ export function foldDelta(p) {
     return null
   }
   const last = all[all.length - 1]
-  if (!last) return null
+  const me = last?.seats?.[p.t.h]
+  if (!me) return null
+  // Heads-up against the bettor: anyone else still in could beat both hands.
+  if (last.seats.filter((s, i) => i !== p.t.h && !s.folded).length !== 1) return null
   const C = toCall(last, p.t.h)
-  const P = totalPot(last)
-  const allIn = C > 0 && C >= last.seats[p.t.h].stack
+  const allIn = C > 0 && C >= me.stack
   const river = (p.group || p.g.street) === 'river'
   if (!(C > 0) || !(river || allIn)) return null
+  const cap = me.bet + C
+  const P = Math.round((last.pot + last.seats.reduce((n, s) => n + Math.min(s.bet, cap), 0)) * 10) / 10
   // Calling's result minus folding's (0): what the fold "saved" when negative.
   const callNet = sd.result === 'win' ? P : sd.result === 'lose' ? -C : (P + C) / 2 - C
   return Math.round(callNet * 10) / 10
@@ -139,7 +146,7 @@ export function foldDelta(p) {
  * `sd` (the bettor never showed), so the answer renders exactly as before.
  *
  * @returns {null | {
- *   his: string, result: 'win'|'lose'|'split', resultText: string, chip: string,
+ *   his: string, result: 'win'|'lose'|'split'|null, resultText: string|null, chip: string|null,
  *   disagree: boolean, hand: string, math: string[],
  *   bars: {need: number, hand: number, range: number|null},
  *   draw: null | {chips: string[], outs: number, clean: number, dirty: number, rule: string, text: string},
@@ -149,25 +156,30 @@ export function foldDelta(p) {
  */
 export function showdown(p) {
   const sd = p?.sd
-  if (!sd || !sd.his || !RESULT[sd.result]) return null
+  if (!sd || !sd.his || !Number.isFinite(sd.need) || !Number.isFinite(sd.eq_hand)) return null
+  // PokerEdge sends result null when the board never ran out: the numbers
+  // still stand, there is just no "this hand" outcome to show.
+  const outcome = RESULT[sd.result] ? sd.result : null
   const g = p.g
   const cards = String(sd.his).split(/\s+/).filter(Boolean)
   const shown = cards.map((c) => `${c.slice(0, -1).replace('T', '10')}${{ s: '♠', h: '♥', d: '♦', c: '♣' }[c.slice(-1).toLowerCase()] || c.slice(-1)}`).join('')
   const side = gradeSide(g)
   // The grade and this hand disagree when the grade says call and calling
   // lost here, or it says fold and calling won. A split never disagrees.
-  const disagree = (side === 'call' && sd.result === 'lose') || (side === 'fold' && sd.result === 'win')
+  const disagree = (side === 'call' && outcome === 'lose') || (side === 'fold' && outcome === 'win')
   // 1. This hand. Whatever hero did, it is said as the call: the grade is
   // about calling, and "your call lost" / "calling would have won" is the fact.
-  let handRest = acted(g)
-    ? `Your call ${{ win: 'won', lose: 'lost', split: 'split the pot' }[sd.result]} here.`
-    : `Calling ${{ win: 'would have won', lose: 'would have lost', split: 'would have split the pot' }[sd.result]} here.`
-  if (!acted(g)) {
+  let handRest = !outcome
+    ? ''
+    : acted(g)
+    ? `Your call ${{ win: 'won', lose: 'lost', split: 'split the pot' }[outcome]} here.`
+    : `Calling ${{ win: 'would have won', lose: 'would have lost', split: 'would have split the pot' }[outcome]} here.`
+  if (outcome && !acted(g)) {
     const d = foldDelta(p)
     if (d !== null && d !== 0) handRest += d < 0 ? ` Folding saved you ${bbs(d)}.` : ` Folding gave up ${bbs(d)}.`
   }
   // handRest is the sentence after "He showed …", for the block that draws the cards instead.
-  const hand = `He showed ${shown}. ${handRest}`
+  const hand = `He showed ${shown}.${handRest ? ` ${handRest}` : ''}`
 
   // 2. The math. Short when the result and the grade agree.
   const hasRange = Number.isFinite(sd.eq_range)
@@ -208,10 +220,10 @@ export function showdown(p) {
   const lead = disagree ? 'This time the result and the grade disagree:' : null
   return {
     his: sd.his,
-    result: sd.result,
-    resultText: RESULT[sd.result],
+    result: outcome,
+    resultText: outcome ? RESULT[outcome] : null,
     // The result chip beside his cards: what calling did, or would have done.
-    chip: acted(g) ? { win: 'Your call won', lose: 'Your call lost', split: 'Split pot' }[sd.result] : { win: 'Calling would win', lose: 'Calling would lose', split: 'Calling would split' }[sd.result],
+    chip: !outcome ? null : acted(g) ? { win: 'Your call won', lose: 'Your call lost', split: 'Split pot' }[outcome] : { win: 'Calling would win', lose: 'Calling would lose', split: 'Calling would split' }[outcome],
     disagree,
     hand,
     handRest,

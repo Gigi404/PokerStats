@@ -38,11 +38,13 @@ export default function Showdown({ s }) {
               <Card key={c} card={c} size="md" />
             ))}
           </span>
-          <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${CHIP_TONE[s.result]}`}>
-            {CHIP_MARK[s.result]} {s.chip}
-          </span>
+          {s.chip && (
+            <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${CHIP_TONE[s.result]}`}>
+              {CHIP_MARK[s.result]} {s.chip}
+            </span>
+          )}
         </div>
-        <p className="mt-2 text-[13px] leading-snug text-muted">{s.handRest}</p>
+        {s.handRest && <p className="mt-2 text-[13px] leading-snug text-muted">{s.handRest}</p>}
       </div>
 
       <EquityBar bars={s.bars} />
