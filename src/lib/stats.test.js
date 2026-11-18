@@ -40,6 +40,18 @@ describe('groupByDay', () => {
     expect(days[1].sessions).toHaveLength(1)
     expect(days[1].net).toBe(-2000)
   })
+
+  it('groups online tournaments by the calendar day they started, as the Online history does', () => {
+    const t = (id, start, net, extra = {}) => ({ id, start, net, ...extra })
+    const days = groupByDay(
+      [t('a', '2026-11-16T23:40:00', 12.5), t('b', '2026-11-16T20:05:00', -5.5), t('c', '2026-11-15T21:00:00', -11, { maybe_running: true })],
+      { day: (x) => x.start.slice(0, 10), net: (x) => (x.maybe_running ? 0 : x.net), all: true },
+    )
+    expect(days.map((d) => [d.date, d.sessions.map((x) => x.id), d.net])).toEqual([
+      ['2026-11-16', ['a', 'b'], 7],
+      ['2026-11-15', ['c'], 0],
+    ])
+  })
 })
 
 describe('monthHeadline', () => {
