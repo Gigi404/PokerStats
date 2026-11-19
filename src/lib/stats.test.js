@@ -103,6 +103,18 @@ describe('monthHeadline', () => {
     expect(h.cash.minutes).toBe(240)
   })
 
+  it('skips a dateless record instead of crashing the Sessions header', () => {
+    // A restored backup or a half-written record can lack a date; one such
+    // record must not blank the whole screen.
+    const h = monthHeadline([
+      cash({ date: undefined, buyIns: [10000], cashOut: 50000 }),
+      cash({ date: '', buyIns: [10000], cashOut: 50000 }),
+      cash({ date: '2026-11-03', buyIns: [10000], cashOut: 15000 }),
+    ], '2026-11')
+    expect(h.cash.count).toBe(1)
+    expect(h.cash.net).toBe(5000)
+  })
+
   it('gives zeroed stats for an empty month without throwing', () => {
     for (const list of [[], [cash({ date: '2026-10-02', buyIns: [10000], cashOut: 0 })]]) {
       const h = monthHeadline(list, '2026-11')

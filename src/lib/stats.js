@@ -135,7 +135,7 @@ export function tournamentStats(sessions) {
  * @returns {{cash: object, mtt: object, mttMinutes: number}}
  */
 export function monthHeadline(sessions, monthKey) {
-  const month = finished(sessions).filter((s) => s.setting === 'live' && s.date.startsWith(monthKey))
+  const month = finished(sessions).filter((s) => s.setting === 'live' && (s.date || '').startsWith(monthKey))
   return {
     cash: cashStats(month),
     mtt: tournamentStats(month),
