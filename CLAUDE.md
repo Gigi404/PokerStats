@@ -274,6 +274,22 @@ On branch `jarvis/2026-11-15-night-pokerstats`, not pushed.
   `dist-preview/index.html?case=…|view=puzzle|header|history|sessions`.
   Checked at 360px; the app has one (dark) theme. Not on a phone.
 
+### 2026-11-19 (night, Jarvis) — Backup and CSV pinned in tests
+`src/lib/backup.test.js`, tests only; `backup.js` untouched. Full-field round
+trip (cash / tournament, live / online, active, chips, event, home-game venue,
+cents, a note with comma + quote + newline) with `toStrictEqual`; every refusal
+(not JSON, not this app, sessions not a list, newer version, missing id / date /
+buyIns, wrong types); a file with no `version` is read as v1 (pinned); CSV
+17-column header, 17 cells per row read by a test-only RFC 4180 reader, oldest
+first, prize vs bounties, blank cash bounties, blank active profit.
+**Findings, left for the owner (marked `it.fails`, red once fixed):**
+- `parseBackup` accepts a null (or 0 / false / '') session: `find` returns the
+  falsy entry and `if (bad)` misses it. Restore would then `put(null)`, which
+  throws inside `replaceAll` after `clear()` was queued — likely an emptied
+  store. Not proven (no IndexedDB in tests). Fix: `findIndex(...) !== -1`.
+- CSV `cell()` does not quote a lone `\r`; a spreadsheet breaks the row there.
+  Needs a note pasted or restored from elsewhere. Fix: add `\r` to the regex.
+
 ## Rejected approaches
 - Beast backend (Flask + SQLite): her iPhone would need Tailscale, plus the
   Doze-style tunnel drops seen on the Pixel. Revisit only as optional sync.
