@@ -12,8 +12,11 @@ import { boardCards, layout, totalPot } from '../lib/table.js'
 
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' }
 
-/** A face-up card; `size` 'lg' for hero's, 'md' for the board, 'sm' for shown hands. */
-function Card({ card, size = 'md', delay = 0 }) {
+/**
+ * A face-up card; `size` 'lg' for hero's, 'md' for the board, 'sm' for shown hands.
+ * Exported so the answer's Showdown block shows his cards exactly as the table does.
+ */
+export function Card({ card, size = 'md', delay = 0 }) {
   const rank = card.slice(0, -1).replace('T', '10')
   const suit = card.slice(-1).toLowerCase()
   const red = suit === 'h' || suit === 'd'

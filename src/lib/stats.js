@@ -135,7 +135,7 @@ export function tournamentStats(sessions) {
  * @returns {{cash: object, mtt: object, mttMinutes: number}}
  */
 export function monthHeadline(sessions, monthKey) {
-  const month = finished(sessions).filter((s) => s.setting === 'live' && s.date.startsWith(monthKey))
+  const month = finished(sessions).filter((s) => s.setting === 'live' && (s.date || '').startsWith(monthKey))
   return {
     cash: cashStats(month),
     mtt: tournamentStats(month),
@@ -147,18 +147,26 @@ export function monthHeadline(sessions, monthKey) {
  * Finished sessions grouped by calendar day, keeping the order they came in
  * (the Sessions list passes them newest first). Each day carries its net.
  *
- * @returns {{date:string, sessions:object[], net:number}[]}
+ * The Online history groups its tournaments with the same function
+ * (2026-11-18): `opts` says where an item's day and net are, and `all`
+ * keeps every item (a PokerStars row has no "finished" flag to filter on).
+ * Days merge only when adjacent, so pass the items in date order.
+ *
+ * @param {object[]} sessions
+ * @param {{day?: (s: object) => string, net?: (s: object) => number, all?: boolean}} [opts]
+ * @returns {{date:string, sessions:object[], net:number}[]}  sessions: the day's items
  */
-export function groupByDay(sessions) {
+export function groupByDay(sessions, { day: dayOf = (s) => s.date, net: netOf = (s) => profit(s) ?? 0, all = false } = {}) {
   const days = []
-  for (const s of finished(sessions)) {
+  for (const s of all ? sessions : finished(sessions)) {
     let day = days.at(-1)
-    if (!day || day.date !== s.date) {
-      day = { date: s.date, sessions: [], net: 0 }
+    const date = dayOf(s)
+    if (!day || day.date !== date) {
+      day = { date, sessions: [], net: 0 }
       days.push(day)
     }
     day.sessions.push(s)
-    day.net += profit(s) ?? 0
+    day.net += netOf(s)
   }
   return days
 }

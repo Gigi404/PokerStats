@@ -40,6 +40,18 @@ describe('groupByDay', () => {
     expect(days[1].sessions).toHaveLength(1)
     expect(days[1].net).toBe(-2000)
   })
+
+  it('groups online tournaments by the calendar day they started, as the Online history does', () => {
+    const t = (id, start, net, extra = {}) => ({ id, start, net, ...extra })
+    const days = groupByDay(
+      [t('a', '2026-11-16T23:40:00', 12.5), t('b', '2026-11-16T20:05:00', -5.5), t('c', '2026-11-15T21:00:00', -11, { maybe_running: true })],
+      { day: (x) => x.start.slice(0, 10), net: (x) => (x.maybe_running ? 0 : x.net), all: true },
+    )
+    expect(days.map((d) => [d.date, d.sessions.map((x) => x.id), d.net])).toEqual([
+      ['2026-11-16', ['a', 'b'], 7],
+      ['2026-11-15', ['c'], 0],
+    ])
+  })
 })
 
 describe('monthHeadline', () => {
@@ -89,6 +101,18 @@ describe('monthHeadline', () => {
     expect(h.mtt.count).toBe(3) // the untimed one still counts as an entry
     expect(h.mttMinutes).toBe(480)
     expect(h.cash.minutes).toBe(240)
+  })
+
+  it('skips a dateless record instead of crashing the Sessions header', () => {
+    // A restored backup or a half-written record can lack a date; one such
+    // record must not blank the whole screen.
+    const h = monthHeadline([
+      cash({ date: undefined, buyIns: [10000], cashOut: 50000 }),
+      cash({ date: '', buyIns: [10000], cashOut: 50000 }),
+      cash({ date: '2026-11-03', buyIns: [10000], cashOut: 15000 }),
+    ], '2026-11')
+    expect(h.cash.count).toBe(1)
+    expect(h.cash.net).toBe(5000)
   })
 
   it('gives zeroed stats for an empty month without throwing', () => {

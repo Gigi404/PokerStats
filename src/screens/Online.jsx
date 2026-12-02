@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import DayGroup from '../components/DayGroup.jsx'
 import ProfitChart from '../components/ProfitChart.jsx'
 import { Badge, Fold, Segmented, Tile, inputClass } from '../components/ui.jsx'
 import useOnline from '../hooks/useOnline.js'
@@ -42,6 +43,7 @@ import Reality from './OnlineReality.jsx'
 import { ShortStack } from './OnlineGrades.jsx'
 import { Recent, Review } from './OnlineReview.jsx'
 import { formatDay } from '../lib/time.js'
+import { groupByDay } from '../lib/stats.js'
 
 const usdCents = (cents) => formatSignedUSD(cents / 100)
 
@@ -350,7 +352,8 @@ export function Table({ title, rows, rateLabel }) {
 // Tournament history
 // ---------------------------------------------------------------------------
 
-function History({ data }) {
+/** Every tournament, newest first, by day. Exported for preview/index.html (?view=history). */
+export function History({ data }) {
   const [format, setFormat] = useState('')
   const [open, setOpen] = useState(null)
   const [review, setReview] = useState(null)
@@ -363,6 +366,8 @@ function History({ data }) {
   const byId = useMemo(() => Object.fromEntries(all.map((t) => [t.id, t])), [all])
   const formats = useMemo(() => [...new Set(all.map((t) => t.format))], [all])
   const rows = useMemo(() => all.filter((t) => !format || t.format === format).slice().reverse(), [all, format])
+  // A tournament still running has no result yet, so it adds nothing to its day.
+  const days = useMemo(() => groupByDay(rows, { day: (t) => t.start.slice(0, 10), net: (t) => (t.maybe_running ? 0 : t.net), all: true }), [rows])
 
   return (
     <>
@@ -381,24 +386,31 @@ function History({ data }) {
         ))}
       </select>
 
-      <div className="card divide-y divide-white/5">
-        {rows.map((t) => (
-          <button key={t.id} type="button" onClick={() => setOpen(t)} className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:bg-surface-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold">{formatUSD(t.buy_in)}</span>
-                <Badge>{FORMAT_LABELS[t.format] || t.format}</Badge>
-                {t.seat_for && <Badge tone="accent">Seat won</Badge>}
-              </div>
-              <div className="mt-0.5 text-xs text-muted">
-                {formatDay(t.start.slice(0, 10))} · {outcomeLabel(t)}
-                {t.bounties > 0 && ` · ${formatUSD(t.bounties)} bounties`}
-              </div>
-            </div>
-            {t.maybe_running ? <span className="text-xs text-faint">—</span> : <USD value={t.net} className="text-sm font-semibold" />}
-          </button>
+      {/* Tournaments played the same calendar day share one tile with the
+          day's total (owner, 2026-11-18), as live sessions do. A row still
+          shows and opens exactly what it did. */}
+      <ul className="card divide-y divide-white/5 overflow-hidden">
+        {days.map((d) => (
+          <DayGroup key={d.date} date={d.date} count={d.sessions.length} total={<USD value={d.net} />}>
+            {d.sessions.map((t) => (
+              <button key={t.id} type="button" onClick={() => setOpen(t)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left active:bg-surface-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold">{formatUSD(t.buy_in)}</span>
+                    <Badge>{FORMAT_LABELS[t.format] || t.format}</Badge>
+                    {t.seat_for && <Badge tone="accent">Seat won</Badge>}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted">
+                    {formatDay(t.start.slice(0, 10))} · {outcomeLabel(t)}
+                    {t.bounties > 0 && ` · ${formatUSD(t.bounties)} bounties`}
+                  </div>
+                </div>
+                {t.maybe_running ? <span className="text-xs text-faint">—</span> : <USD value={t.net} className="text-sm font-semibold" />}
+              </button>
+            ))}
+          </DayGroup>
         ))}
-      </div>
+      </ul>
 
       {/* Portalled to <body>: the tab's <main> animates with a transform, which
           would trap a fixed-position sheet inside it (the session sheet avoids

@@ -77,6 +77,9 @@ sync lands, plus a 07:30 daily fallback).
   games take a fixed `game` prop. Puzzles carry their table (`p.t`) and are dealt out
   on `components/PokerTable.jsx`, with the game layer in `lib/game.js` (meta
   `puzzleGame`). Local test builds need `MSYS_NO_PATHCONV=1` in Git Bash.
+- Puzzles may carry `sd` (showdown facts when the bettor showed) and `stg`
+  (tournament stage); both optional, contract in
+  `docs/night/2026-11-18-showdown-facts.md`. The app words them, judges nothing.
 - Service worker: NetworkFirst for the file, so the tab works offline from the
   last copy. `src/lib/online.fixture.json` was encrypted by PokerEdge's Python
   publisher, so the tests prove the phone opens what the beast sends.
@@ -246,6 +249,46 @@ data side and the decisions). Everything still reads PokerEdge's summary.
 - Gotchas: `vite preview` serves only files present when it started — restart
   after each rebuild. React lint refuses `Date.now()` in render and choosing
   state in an effect (`Puzzles.jsx` keeps the clock in state).
+
+### 2026-11-18 (night, Jarvis) — Showdown, stage, Puzzles header, History by day (v0.34.0)
+From `docs/night/2026-11-18-showdown-facts.md`, in its order, one commit each.
+On branch `jarvis/2026-11-15-night-pokerstats`, not pushed.
+- **Showdown block** (`lib/showdown.js`, `components/Showdown.jsx`) under a
+  puzzle answer when `p.sd` exists: his cards + what calling did, an equity bar
+  (need · vs his hand · vs the range), draw with clean/dirty outs and rule of 2/4
+  beside the exact number, blockers, his line, what decides the grade; "the
+  result and the grade disagree" leads when they do. The fold's exact bb only
+  heads-up with nothing left to bet (river / all-in). No `sd`: answer unchanged.
+- **Stage strip** (`lib/stage.js`) above the table from `p.stg`; shapes checked
+  against PokerEdge's `core/puzzle_stage.py` (rank `[r, seats]`, `icm` = the
+  icm_notes object, worded like Pay jumps, labelled an estimate).
+- **Puzzles header**: one score row with a ⚙ sheet (sound, time bank, full
+  score) and one "Drilling" button opening a game + spot sheet. Owner reviews
+  the look before merge.
+- **History by day**: `groupByDay` takes `{day, net, all}`; `DayGroup` moved to
+  `components/` and is shared with Sessions. Calendar day, as the brief says
+  (Recent keeps its 06:00 play day).
+- `sd`/`stg` built from hand-written fixtures (`lib/showdown.fixtures.js`).
+  `preview/` + `vite.preview.config.js` render them without the encrypted file:
+  `npm run build -- --config vite.preview.config.js`, then
+  `dist-preview/index.html?case=…|view=puzzle|header|history|sessions`.
+  Checked at 360px; the app has one (dark) theme. Not on a phone.
+
+### 2026-11-19 (night, Jarvis) — Backup and CSV pinned in tests
+`src/lib/backup.test.js`, tests only; `backup.js` untouched. Full-field round
+trip (cash / tournament, live / online, active, chips, event, home-game venue,
+cents, a note with comma + quote + newline) with `toStrictEqual`; every refusal
+(not JSON, not this app, sessions not a list, newer version, missing id / date /
+buyIns, wrong types); a file with no `version` is read as v1 (pinned); CSV
+17-column header, 17 cells per row read by a test-only RFC 4180 reader, oldest
+first, prize vs bounties, blank cash bounties, blank active profit.
+**Findings, left for the owner (marked `it.fails`, red once fixed):**
+- `parseBackup` accepts a null (or 0 / false / '') session: `find` returns the
+  falsy entry and `if (bad)` misses it. Restore would then `put(null)`, which
+  throws inside `replaceAll` after `clear()` was queued — likely an emptied
+  store. Not proven (no IndexedDB in tests). Fix: `findIndex(...) !== -1`.
+- CSV `cell()` does not quote a lone `\r`; a spreadsheet breaks the row there.
+  Needs a note pasted or restored from elsewhere. Fix: add `\r` to the regex.
 
 ## Rejected approaches
 - Beast backend (Flask + SQLite): her iPhone would need Tailscale, plus the
